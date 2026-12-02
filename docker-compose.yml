@@ -9,11 +9,13 @@ services:
     volumes:
       - cache-data:/data
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      # 健康检查会真正访问共享库: 库未就绪/只读时返回非零, 不会出现
+      # "检查正常但上传 500" 的假健康
+      test: ["CMD", "python", "-c", "import json,sys,urllib.request; r=urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3); sys.exit(0 if json.load(r)['status']=='ok' else 1)"]
       interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
 
 volumes:
   cache-data:

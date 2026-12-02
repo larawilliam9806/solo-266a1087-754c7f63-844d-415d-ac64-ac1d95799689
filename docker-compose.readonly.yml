@@ -1,0 +1,31 @@
+# 复现"挂载带 WAL 和 SHM 文件的只读旧卷":
+#   1. seed 服务在可写卷里造库并留下 -wal/-shm 残留后不清理退出;
+#   2. ro-api 以 :ro 方式挂载同一卷启动, 应在启动阶段报告原因并退出,
+#      健康检查永远不会变绿, 不会出现"检查正常、上传 500".
+# 用法:
+#   docker compose -f docker-compose.readonly.yml up --build
+#   docker compose -f docker-compose.readonly.yml logs ro-api   # 查看拒绝原因
+services:
+  seed:
+    build: .
+    image: ci-cache-api
+    command: ["python", "/srv/scripts/seed_wal_db.py", "/data/cache.db"]
+    volumes:
+      - cache-ro:/data
+      - ./scripts:/srv/scripts:ro
+
+  ro-api:
+    build: .
+    image: ci-cache-api
+    environment:
+      CACHE_DB_PATH: /data/cache.db
+    volumes:
+      - cache-ro:/data:ro
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    ports:
+      - "8001:8000"
+
+volumes:
+  cache-ro:
